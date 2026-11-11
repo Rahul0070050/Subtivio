@@ -19,7 +19,8 @@ import {
   parseSubtitleFile,
   shiftCueTimings,
 } from "@/lib/subtitles/parser";
-import { saveActiveSubtitle, loadActiveSubtitle } from "@/lib/subtitles/storage";
+import { saveActiveSubtitle, loadActiveSubtitle, clearActiveSubtitle } from "@/lib/subtitles/storage";
+import { confirmModal } from "@/components/ui/ConfirmDialog";
 import { TransliteratedTextarea } from "@/components/studio/TransliteratedTextarea";
 import { QuickTimeShift } from "@/components/studio/QuickTimeShift";
 import { CueStyleToolbar } from "@/components/studio/CueStyleToolbar";
@@ -231,16 +232,32 @@ export default function SubtitleEditorPage() {
   };
 
   // Delete cue
-  const handleDeleteCue = (id: number) => {
+  const handleDeleteCue = async (id: number) => {
     if (cues.length <= 1) {
       toast.warning("At least one subtitle cue must remain.", "Subtitle Notice");
       return;
     }
+
+    const cueToDelete = cues.find((c) => c.id === id);
+    const ok = await confirmModal({
+      title: `Delete Cue #${id}?`,
+      description:
+        "Are you sure you want to permanently delete this subtitle cue? All remaining cue numbers will be re-indexed automatically.",
+      confirmText: "Delete Cue",
+      cancelText: "Keep Cue",
+      variant: "danger",
+      details: cueToDelete
+        ? `"${cueToDelete.originalText.slice(0, 80)}${cueToDelete.originalText.length > 80 ? "..." : ""}"`
+        : undefined,
+    });
+    if (!ok) return;
+
     const updated = cues.filter((c) => c.id !== id).map((c, i) => ({ ...c, id: i + 1 }));
     setCues(updated);
     if (activeCueId === id) {
       setActiveCueId(updated[0]?.id);
     }
+    toast.info(`Cue #${id} deleted.`);
   };
 
   // Split cue into two halves
@@ -561,10 +578,23 @@ export default function SubtitleEditorPage() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => {
-                    if (confirm("Load a different subtitle file? Unsaved edits will be replaced.")) {
+                  onClick={async () => {
+                    const ok = await confirmModal({
+                      title: "Load Different Subtitle File?",
+                      description:
+                        "Loading a different subtitle file will replace your current workspace and discard any unsaved subtitle edits or timestamp adjustments.",
+                      confirmText: "Load File",
+                      cancelText: "Keep Current File",
+                      variant: "warning",
+                      details: subtitleFile
+                        ? `Current file: "${subtitleFile.filename}" • ${cues.length} cues`
+                        : undefined,
+                    });
+                    if (ok) {
                       setSubtitleFile(null);
                       setCues([]);
+                      clearActiveSubtitle();
+                      toast.info("Workspace cleared. Ready for a new subtitle file.", "Workspace Reset");
                     }
                   }}
                   className="h-8 w-8 text-slate-400 hover:text-white"

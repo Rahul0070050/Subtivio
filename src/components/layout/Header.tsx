@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { confirmModal } from "@/components/ui/ConfirmDialog";
 
 interface HeaderProps {
   onOpenSettings?: () => void;
@@ -212,9 +213,20 @@ export function Header({ onOpenSettings, activeProvider = "Free Engine" }: Heade
 
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
                           setShowUserMenu(false);
-                          logout();
+                          const ok = await confirmModal({
+                            title: "Sign Out of Subtivio?",
+                            description:
+                              "Signing out will end your current 24-hour master passkey session on this device. You will need a new verification code or passkey to sign back in.",
+                            confirmText: "Sign Out",
+                            cancelText: "Stay Signed In",
+                            variant: "danger",
+                            details: user?.email ? `Signed in as: ${user.email}` : undefined,
+                          });
+                          if (ok) {
+                            logout();
+                          }
                         }}
                         className="flex items-center gap-1 text-red-400 hover:text-red-300 text-[11px] font-medium"
                       >

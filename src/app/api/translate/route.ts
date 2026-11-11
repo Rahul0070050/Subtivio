@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { executeBatchTranslation } from "@/lib/translation/engine";
 import { SubtitleCue } from "@/lib/subtitles/types";
+import { sanitizeTranslationError } from "@/lib/translation/errors";
 
 const CueSchema = z.object({
   id: z.number(),
@@ -39,8 +40,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: "Invalid request payload",
-          details: parsed.error.format(),
+          code: "INVALID_REQUEST",
+          error: "Invalid request payload. Please verify subtitle cue structure.",
         },
         { status: 400 }
       );
@@ -58,14 +59,19 @@ export async function POST(req: NextRequest) {
       errors: result.errors,
     });
   } catch (error: unknown) {
-    console.error("Translation API error:", error);
-    const message = error instanceof Error ? error.message : "Translation server error";
+    // Log complete diagnostics server-side for internal monitoring
+    console.error("[Translation Service Error]:", error);
+
+    // Sanitize error before responding to prevent information leakage (OWASP CWE-209)
+    const sanitized = sanitizeTranslationError(error);
+
     return NextResponse.json(
       {
         success: false,
-        error: message,
+        code: sanitized.code,
+        error: sanitized.message,
       },
-      { status: 500 }
+      { status: sanitized.statusCode }
     );
   }
 }

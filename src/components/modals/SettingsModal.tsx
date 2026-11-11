@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
 import { TranslationSettings } from "@/lib/subtitles/types";
 import { Key, Sparkles, BookOpen, Sliders, ShieldCheck, Plus, Trash2 } from "lucide-react";
+import { confirmModal } from "@/components/ui/ConfirmDialog";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -38,7 +39,16 @@ export function SettingsModal({ isOpen, onClose, settings, onSave }: SettingsMod
     setNewGlossaryTrans("");
   };
 
-  const handleRemoveGlossary = (term: string) => {
+  const handleRemoveGlossary = async (term: string) => {
+    const ok = await confirmModal({
+      title: `Delete Glossary Term "${term}"?`,
+      description: `Future translations will no longer enforce "${localSettings.glossary?.[term]}" for "${term}".`,
+      confirmText: "Delete Term",
+      cancelText: "Cancel",
+      variant: "danger",
+    });
+    if (!ok) return;
+
     setLocalSettings((prev) => {
       const copy = { ...(prev.glossary || {}) };
       delete copy[term];

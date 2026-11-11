@@ -133,8 +133,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: unknown) {
     console.error("Publish subtitle API error:", error);
-    const message = error instanceof Error ? error.message : "Failed to publish subtitles";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Failed to publish subtitles. Please try again." }, { status: 500 });
   }
 }
 

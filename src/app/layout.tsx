@@ -23,6 +23,7 @@ export const viewport = {
 
 import { AuthProvider } from "@/lib/auth/AuthContext";
 import { ToastContainer } from "@/components/ui/Toast";
+import { ConfirmContainer } from "@/components/ui/ConfirmDialog";
 
 export default function RootLayout({
   children,
@@ -35,6 +36,7 @@ export default function RootLayout({
         <AuthProvider>
           {children}
           <ToastContainer />
+          <ConfirmContainer />
         </AuthProvider>
       </body>
     </html>

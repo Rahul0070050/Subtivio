@@ -42,8 +42,7 @@ export async function GET(
     });
   } catch (error: unknown) {
     console.error("Fetch subtitle details error:", error);
-    const message = error instanceof Error ? error.message : "Server error";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Unable to retrieve subtitle details." }, { status: 500 });
   }
 }
 
@@ -125,8 +124,7 @@ export async function POST(
     });
   } catch (error: unknown) {
     console.error("Download subtitle error:", error);
-    const message = error instanceof Error ? error.message : "Download failed";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Unable to download subtitle file. Please try again." }, { status: 500 });
   }
 }
 

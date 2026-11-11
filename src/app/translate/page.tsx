@@ -15,8 +15,10 @@ import { toast } from "@/components/ui/Toast";
 import { SubtitleFile, SubtitleCue, TranslationSettings } from "@/lib/subtitles/types";
 import { SUPPORTED_LANGUAGES } from "@/lib/translation/languages";
 import { TRANSLITERATION_MAP } from "@/lib/transliteration/languages";
-import { saveActiveSubtitle, loadActiveSubtitle } from "@/lib/subtitles/storage";
+import { saveActiveSubtitle, loadActiveSubtitle, clearActiveSubtitle } from "@/lib/subtitles/storage";
 import { shiftCueTimings } from "@/lib/subtitles/parser";
+import { confirmModal } from "@/components/ui/ConfirmDialog";
+import { getClientFriendlyErrorMessage } from "@/lib/translation/errors";
 import {
   ArrowRight,
   Download,
@@ -132,6 +134,17 @@ export default function TranslateWorkspace() {
       return;
     }
 
+    if (completedCount > 0 && !onlyUntranslated) {
+      const ok = await confirmModal({
+        title: "Re-translate Subtitles?",
+        description: `You already have ${completedCount} translated cue(s). Starting a full translation will re-run the engine and overwrite existing translations and manual adjustments.`,
+        confirmText: "Overwrite & Re-translate",
+        cancelText: "Cancel",
+        variant: "warning",
+      });
+      if (!ok) return;
+    }
+
     const cuesToTranslate = cues.filter((c) => (onlyUntranslated ? !c.translatedText : true));
     if (cuesToTranslate.length === 0) return;
 
@@ -174,7 +187,9 @@ export default function TranslateWorkspace() {
 
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error || `Translation error (${res.status})`);
+          // Map to safe, professional error message avoiding information leakage
+          const userMessage = getClientFriendlyErrorMessage(res.status, errData.code, errData.error);
+          throw new Error(userMessage);
         }
 
         const data = await res.json();
@@ -196,8 +211,14 @@ export default function TranslateWorkspace() {
       }
     } catch (err: unknown) {
       if ((err as Error).name !== "AbortError") {
-        console.error("Batch translation error:", err);
-        toast.error((err as Error).message, "Translation Notice");
+        console.warn("Batch translation error:", (err as Error).message);
+        const displayMessage =
+          (err as Error).message &&
+          !(err as Error).message.includes("fetch") &&
+          !(err as Error).message.includes("Error:")
+            ? (err as Error).message
+            : "Translation was interrupted. Please check your network and settings.";
+        toast.error(displayMessage, "Translation Notice");
       }
     } finally {
       setIsTranslating(false);
@@ -230,7 +251,11 @@ export default function TranslateWorkspace() {
         }),
       });
 
-      if (!res.ok) throw new Error("Single cue translation failed");
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        const safeMessage = getClientFriendlyErrorMessage(res.status, errData.code, errData.error);
+        throw new Error(safeMessage);
+      }
 
       const data = await res.json();
       if (data.cues && data.cues[0]) {
@@ -238,23 +263,46 @@ export default function TranslateWorkspace() {
         setCues((prev) => prev.map((c) => (c.id === cueId ? updated : c)));
       }
     } catch (err: unknown) {
+      const cueErrorMessage =
+        (err as Error).message &&
+        !(err as Error).message.includes("fetch") &&
+        !(err as Error).message.includes("Error:")
+          ? (err as Error).message
+          : "Translation temporarily unavailable.";
       setCues((prev) =>
-        prev.map((c) => (c.id === cueId ? { ...c, status: "error", error: (err as Error).message } : c))
+        prev.map((c) => (c.id === cueId ? { ...c, status: "error", error: cueErrorMessage } : c))
       );
+      toast.error(cueErrorMessage, "Cue Translation Notice");
     }
   };
 
   // Delete cue
-  const handleDeleteCue = (id: number) => {
+  const handleDeleteCue = async (id: number) => {
     if (cues.length <= 1) {
       toast.warning("At least one subtitle cue must remain.", "Subtitle Notice");
       return;
     }
+
+    const cueToDelete = cues.find((c) => c.id === id);
+    const ok = await confirmModal({
+      title: `Delete Cue #${id}?`,
+      description:
+        "Are you sure you want to permanently delete this subtitle cue? All remaining cue numbers will be re-indexed automatically.",
+      confirmText: "Delete Cue",
+      cancelText: "Keep Cue",
+      variant: "danger",
+      details: cueToDelete
+        ? `"${cueToDelete.originalText.slice(0, 80)}${cueToDelete.originalText.length > 80 ? "..." : ""}"`
+        : undefined,
+    });
+    if (!ok) return;
+
     const updated = cues.filter((c) => c.id !== id).map((c, i) => ({ ...c, id: i + 1 }));
     setCues(updated);
     if (activeCueId === id) {
       setActiveCueId(updated[0]?.id);
     }
+    toast.info(`Cue #${id} deleted.`);
   };
 
   // Quick Shift timing for all cues (+/- 50ms)
@@ -424,10 +472,23 @@ export default function TranslateWorkspace() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => {
-                    if (confirm("Load a different subtitle file? Any unsaved edits will be cleared.")) {
+                  onClick={async () => {
+                    const ok = await confirmModal({
+                      title: "Load Different Subtitle File?",
+                      description:
+                        "Loading a different subtitle file will replace your active session and discard any unsaved subtitle edits or translations.",
+                      confirmText: "Load File",
+                      cancelText: "Keep Current File",
+                      variant: "warning",
+                      details: subtitleFile
+                        ? `Current file: "${subtitleFile.filename}" • ${cues.length} cues (${completedCount} translated)`
+                        : undefined,
+                    });
+                    if (ok) {
                       setSubtitleFile(null);
                       setCues([]);
+                      clearActiveSubtitle();
+                      toast.info("Workspace cleared. Ready for a new subtitle file.", "Workspace Reset");
                     }
                   }}
                   className="h-8 w-8 text-slate-400 hover:text-white"

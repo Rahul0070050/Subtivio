@@ -1,5 +1,6 @@
 import { SubtitleCue, TranslationSettings } from "../subtitles/types";
 import { calculateCPS } from "../subtitles/parser";
+import { TranslationError } from "./errors";
 
 export interface BatchTranslationResult {
   cues: SubtitleCue[];
@@ -71,13 +72,14 @@ export async function translateWithFreeEngine(
         readingSpeedCps: calculateCPS(translatedText, duration),
       });
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : "Translation failed";
-      errors.push(`Cue #${cue.id}: ${errorMessage}`);
+      console.error(`Free translation engine failed on cue #${cue.id}:`, err);
+      const safeMessage = "Translation temporarily unavailable.";
+      errors.push(`Cue #${cue.id}: ${safeMessage}`);
       translatedCues.push({
         ...cue,
         translatedText: cue.originalText, // fallback to original
         status: "error",
-        error: errorMessage,
+        error: safeMessage,
       });
     }
   }
@@ -97,7 +99,11 @@ export async function translateWithGemini(
 ): Promise<BatchTranslationResult> {
   const apiKey = settings.apiKey || process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    throw new Error("Gemini API key is required. Please provide it in settings or set GEMINI_API_KEY.");
+    throw new TranslationError(
+      "AUTH_REQUIRED",
+      "Gemini API key is required. Please configure your key in Settings.",
+      401
+    );
   }
 
   const model = settings.model || "gemini-2.0-flash";
@@ -148,15 +154,38 @@ Do not wrap in markdown or backticks.`;
   });
 
   if (!res.ok) {
-    const errorText = await res.text();
-    throw new Error(`Gemini API error (${res.status}): ${errorText}`);
+    const errorText = await res.text().catch(() => "");
+    console.error(`[Gemini API HTTP ${res.status}]:`, errorText);
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      throw new TranslationError(
+        "AUTH_REQUIRED",
+        "Authentication failed. Please verify your Gemini API key in Settings.",
+        res.status
+      );
+    } else if (res.status === 429) {
+      throw new TranslationError(
+        "RATE_LIMITED",
+        "Gemini rate limit or quota exceeded. Please wait a moment or switch engines in Settings.",
+        429
+      );
+    } else {
+      throw new TranslationError(
+        "SERVICE_UNAVAILABLE",
+        "The Gemini translation service is temporarily unavailable. Please try again shortly.",
+        res.status
+      );
+    }
   }
 
   const data = await res.json();
   const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
 
   if (!rawText) {
-    throw new Error("Gemini returned an empty response.");
+    throw new TranslationError(
+      "SERVICE_UNAVAILABLE",
+      "Gemini returned an empty response. Please retry.",
+      502
+    );
   }
 
   const cleaned = rawText.replace(/```json/g, "").replace(/```/g, "").trim();
@@ -187,7 +216,11 @@ export async function translateWithOpenAI(
 ): Promise<BatchTranslationResult> {
   const apiKey = settings.apiKey || process.env.OPENAI_API_KEY;
   if (!apiKey) {
-    throw new Error("OpenAI API key is required. Please provide it in settings or set OPENAI_API_KEY.");
+    throw new TranslationError(
+      "AUTH_REQUIRED",
+      "OpenAI API key is required. Please configure your key in Settings.",
+      401
+    );
   }
 
   const model = settings.model || "gpt-4o-mini";
@@ -221,8 +254,27 @@ Output JSON only with schema: [ { "id": number, "text": string } ]`;
   });
 
   if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`OpenAI API error (${res.status}): ${err}`);
+    const errText = await res.text().catch(() => "");
+    console.error(`[OpenAI API HTTP ${res.status}]:`, errText);
+    if (res.status === 401 || res.status === 403) {
+      throw new TranslationError(
+        "AUTH_REQUIRED",
+        "Authentication failed. Please verify your OpenAI API key in Settings.",
+        res.status
+      );
+    } else if (res.status === 429) {
+      throw new TranslationError(
+        "RATE_LIMITED",
+        "OpenAI rate limit or quota exceeded. Please wait a moment or switch engines in Settings.",
+        429
+      );
+    } else {
+      throw new TranslationError(
+        "SERVICE_UNAVAILABLE",
+        "The OpenAI translation service is temporarily unavailable. Please try again shortly.",
+        res.status
+      );
+    }
   }
 
   const data = await res.json();
@@ -258,7 +310,11 @@ export async function translateWithDeepL(
 ): Promise<BatchTranslationResult> {
   const apiKey = settings.apiKey || process.env.DEEPL_API_KEY;
   if (!apiKey) {
-    throw new Error("DeepL API key is required. Please provide it in settings or set DEEPL_API_KEY in .env.local.");
+    throw new TranslationError(
+      "AUTH_REQUIRED",
+      "DeepL API key is required. Please configure your key in Settings.",
+      401
+    );
   }
 
   const endpoint = apiKey.endsWith(":fx")
@@ -283,8 +339,27 @@ export async function translateWithDeepL(
   });
 
   if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`DeepL API error (${res.status}): ${err}`);
+    const errText = await res.text().catch(() => "");
+    console.error(`[DeepL API HTTP ${res.status}]:`, errText);
+    if (res.status === 401 || res.status === 403) {
+      throw new TranslationError(
+        "AUTH_REQUIRED",
+        "Authentication failed. Please verify your DeepL API key in Settings.",
+        res.status
+      );
+    } else if (res.status === 429 || res.status === 456) {
+      throw new TranslationError(
+        "RATE_LIMITED",
+        "DeepL quota or rate limit reached. Please check your account quota.",
+        res.status
+      );
+    } else {
+      throw new TranslationError(
+        "SERVICE_UNAVAILABLE",
+        "The DeepL translation service is temporarily unavailable. Please try again shortly.",
+        res.status
+      );
+    }
   }
 
   const data = await res.json();

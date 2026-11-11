@@ -66,7 +66,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: unknown) {
     console.error("Subtitle export API error:", error);
-    const message = error instanceof Error ? error.message : "Export server error";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Unable to export subtitle file. Please try again." }, { status: 500 });
   }
 }

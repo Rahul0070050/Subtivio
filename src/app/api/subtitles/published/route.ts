@@ -25,7 +25,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (error: unknown) {
     console.error("Failed to fetch published subtitles:", error);
-    const message = error instanceof Error ? error.message : "Server error fetching subtitles";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Unable to retrieve published subtitles." }, { status: 500 });
   }
 }

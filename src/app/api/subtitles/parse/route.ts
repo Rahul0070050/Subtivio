@@ -59,11 +59,10 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: unknown) {
     console.error("Subtitle parse API error:", error);
-    const message = error instanceof Error ? error.message : "Internal parse error";
     return NextResponse.json(
       {
         success: false,
-        error: message,
+        error: "Failed to parse subtitle file. Please verify the file structure.",
       },
       { status: 500 }
     );

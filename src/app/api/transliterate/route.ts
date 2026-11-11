@@ -110,7 +110,7 @@ export async function GET(request: NextRequest) {
       success: false,
       word: text,
       candidates: [text],
-      error: error instanceof Error ? error.message : "Transliteration failed",
+      error: "Transliteration temporarily unavailable",
     });
   }
 }
