@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { generateUUID } from "@/lib/utils/uuid";
 
 const resendApiKey = process.env.RESEND_API_KEY;
 const resendFromEmail = process.env.RESEND_FROM_EMAIL || "Subtivio <onboarding@resend.dev>";
@@ -33,7 +34,7 @@ export async function sendOtpEmail({
     return {
       success: true,
       simulated: true,
-      messageId: `sim_${Date.now()}`,
+      messageId: `sim_${generateUUID()}`,
     };
   }
 

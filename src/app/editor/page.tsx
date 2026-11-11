@@ -21,6 +21,7 @@ import {
 } from "@/lib/subtitles/parser";
 import { saveActiveSubtitle, loadActiveSubtitle, clearActiveSubtitle } from "@/lib/subtitles/storage";
 import { confirmModal } from "@/components/ui/ConfirmDialog";
+import { generateUUID } from "@/lib/utils/uuid";
 import { TransliteratedTextarea } from "@/components/studio/TransliteratedTextarea";
 import { QuickTimeShift } from "@/components/studio/QuickTimeShift";
 import { CueStyleToolbar } from "@/components/studio/CueStyleToolbar";
@@ -212,7 +213,8 @@ export default function SubtitleEditorPage() {
     const format = subtitleFile?.format || "srt";
 
     const newCue: SubtitleCue = {
-      id: Date.now(), // temporary unique id
+      id: index + 2,
+      originalId: generateUUID(),
       startTime: secondsToTimestamp(newStart, format),
       endTime: secondsToTimestamp(newEnd, format),
       startSeconds: newStart,
@@ -284,7 +286,8 @@ export default function SubtitleEditorPage() {
     };
 
     const cue2: SubtitleCue = {
-      id: Date.now(),
+      id: index + 2,
+      originalId: generateUUID(),
       startSeconds: midTime + 0.05,
       endSeconds: cue.endSeconds,
       startTime: secondsToTimestamp(midTime + 0.05, format),

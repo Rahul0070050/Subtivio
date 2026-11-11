@@ -4,6 +4,7 @@ import * as React from "react";
 import { AlertTriangle, AlertCircle, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
+import { generateUUID } from "@/lib/utils/uuid";
 
 export type ConfirmVariant = "danger" | "warning" | "info" | "default";
 
@@ -49,7 +50,7 @@ export function confirmModal(options: ConfirmDialogOptions): Promise<boolean> {
       activeConfirm.resolve(false);
     }
 
-    const id = Math.random().toString(36).substring(2, 9);
+    const id = generateUUID();
     activeConfirm = {
       ...options,
       id,
@@ -128,14 +129,14 @@ export function ConfirmDialog({
   const iconStyles = isDanger
     ? "bg-rose-500/10 border-rose-500/25 text-rose-400 shadow-rose-500/10"
     : isWarning
-    ? "bg-amber-500/10 border-amber-500/25 text-amber-400 shadow-amber-500/10"
-    : "bg-blue-500/10 border-blue-500/25 text-blue-400 shadow-blue-500/10";
+      ? "bg-amber-500/10 border-amber-500/25 text-amber-400 shadow-amber-500/10"
+      : "bg-blue-500/10 border-blue-500/25 text-blue-400 shadow-blue-500/10";
 
   const borderGlow = isDanger
     ? "border-rose-500/20 shadow-rose-950/20"
     : isWarning
-    ? "border-amber-500/20 shadow-amber-950/20"
-    : "border-blue-500/20 shadow-blue-950/20";
+      ? "border-amber-500/20 shadow-amber-950/20"
+      : "border-blue-500/20 shadow-blue-950/20";
 
   return (
     <div
@@ -226,8 +227,8 @@ export function ConfirmDialog({
               isDanger
                 ? "bg-rose-600 hover:bg-rose-500 border border-rose-500/30 shadow-rose-950/40"
                 : isWarning
-                ? "bg-amber-600 hover:bg-amber-500 border border-amber-500/30 shadow-amber-950/40"
-                : "bg-blue-600 hover:bg-blue-500 border border-blue-500/30 shadow-blue-950/40"
+                  ? "bg-amber-600 hover:bg-amber-500 border border-amber-500/30 shadow-amber-950/40"
+                  : "bg-blue-600 hover:bg-blue-500 border border-blue-500/30 shadow-blue-950/40"
             )}
           >
             {confirmText}

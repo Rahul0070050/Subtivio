@@ -4,6 +4,7 @@ import { savePublishedSubtitle } from "@/lib/subtitles/publishedStore";
 import { SubtitleCue } from "@/lib/subtitles/types";
 import { serializeSubtitles } from "@/lib/subtitles/serializer";
 import { uploadSubtitleToB2, isB2Configured } from "@/lib/storage/b2";
+import { generateUUID } from "@/lib/utils/uuid";
 
 const PublishRequestSchema = z.object({
   id: z.string().optional(),
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
       data.translatedCuesCount ??
       cues.filter((c) => c.translatedText && c.translatedText.trim().length > 0).length;
 
-    const id = data.id || `sub_${Math.random().toString(36).substring(2, 9)}`;
+    const id = data.id || generateUUID();
 
     // Prepare Backblaze B2 storage metadata
     let b2Key: string | undefined;

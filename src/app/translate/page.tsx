@@ -111,11 +111,11 @@ export default function TranslateWorkspace() {
       prev.map((c) =>
         c.id === cueId
           ? {
-              ...c,
-              translatedText,
-              settings: cueSettings !== undefined ? cueSettings : c.settings,
-              status: "completed",
-            }
+            ...c,
+            translatedText,
+            settings: cueSettings !== undefined ? cueSettings : c.settings,
+            status: "completed",
+          }
           : c
       )
     );
@@ -214,8 +214,8 @@ export default function TranslateWorkspace() {
         console.warn("Batch translation error:", (err as Error).message);
         const displayMessage =
           (err as Error).message &&
-          !(err as Error).message.includes("fetch") &&
-          !(err as Error).message.includes("Error:")
+            !(err as Error).message.includes("fetch") &&
+            !(err as Error).message.includes("Error:")
             ? (err as Error).message
             : "Translation was interrupted. Please check your network and settings.";
         toast.error(displayMessage, "Translation Notice");
@@ -265,8 +265,8 @@ export default function TranslateWorkspace() {
     } catch (err: unknown) {
       const cueErrorMessage =
         (err as Error).message &&
-        !(err as Error).message.includes("fetch") &&
-        !(err as Error).message.includes("Error:")
+          !(err as Error).message.includes("fetch") &&
+          !(err as Error).message.includes("Error:")
           ? (err as Error).message
           : "Translation temporarily unavailable.";
       setCues((prev) =>

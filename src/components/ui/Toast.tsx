@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { AlertCircle, CheckCircle, Info, AlertTriangle, X } from "lucide-react";
+import { generateUUID } from "@/lib/utils/uuid";
 
 export type ToastType = "info" | "success" | "warning" | "error";
 
@@ -24,7 +25,7 @@ function notify() {
 
 export const toast = {
   show(message: string, type: ToastType = "info", title?: string, duration = 4000) {
-    const id = Math.random().toString(36).substring(2, 9);
+    const id = generateUUID();
     const item: ToastItem = { id, type, title, message, duration };
     toasts = [...toasts, item];
     notify();

@@ -6,6 +6,7 @@ import {
   incrementSubtitleDownload,
   incrementSubtitleView,
 } from "../publishedStore";
+import { isValidUUID } from "@/lib/utils/uuid";
 
 describe("Published Subtitles Data Store", () => {
   it("loads seeded published subtitles successfully", async () => {
@@ -81,5 +82,38 @@ describe("Published Subtitles Data Store", () => {
     await incrementSubtitleView("test-release-unique");
     const updatedView = await getPublishedSubtitleById("test-release-unique");
     expect(updatedView?.viewsCount).toBe(prevViews + 1);
+  });
+
+  it("automatically generates a valid RFC 4122 UUID when id is omitted", async () => {
+    const autoIdSub = await savePublishedSubtitle({
+      title: "Auto UUID Release",
+      description: "Testing UUID id generation",
+      filename: "auto_uuid.srt",
+      format: "srt",
+      sourceLang: "en",
+      targetLang: "de",
+      visibility: "public",
+      authorName: "Tester",
+      cuesCount: 1,
+      translatedCuesCount: 1,
+      durationFormatted: "00m 02s",
+      durationSeconds: 2,
+      category: "General",
+      cues: [
+        {
+          id: 1,
+          startTime: "00:00:00,000",
+          endTime: "00:00:02,000",
+          startSeconds: 0,
+          endSeconds: 2,
+          originalText: "UUID test",
+          translatedText: "UUID Test",
+          status: "completed",
+        },
+      ],
+    });
+
+    expect(isValidUUID(autoIdSub.id)).toBe(true);
+    expect(autoIdSub.id).not.toContain("sub_");
   });
 });

@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { SubtitleCue } from "./types";
 import { getDb } from "../db/mongodb";
+import { generateUUID } from "../utils/uuid";
 
 export interface PublishedSubtitle {
   id: string;
@@ -613,11 +614,12 @@ export async function getPublishedSubtitleById(id: string): Promise<PublishedSub
  * Save new published subtitle release
  */
 export async function savePublishedSubtitle(
-  payload: Omit<PublishedSubtitle, "id" | "createdAt" | "downloadsCount" | "viewsCount"> & {
+  payload: Omit<PublishedSubtitle, "id" | "createdAt" | "downloadsCount" | "viewsCount" | "tags"> & {
     id?: string;
+    tags?: string[];
   }
 ): Promise<PublishedSubtitle> {
-  const id = payload.id || `sub_${Math.random().toString(36).substring(2, 9)}`;
+  const id = payload.id || generateUUID();
   const item: PublishedSubtitle = {
     ...payload,
     id,
