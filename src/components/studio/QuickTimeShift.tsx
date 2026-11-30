@@ -59,15 +59,15 @@ export function QuickTimeShift({ onShift, disabled = false, className = "" }: Qu
     >
       <Clock className="h-3 w-3 text-slate-400 shrink-0" />
 
-      {/* Add button (+50ms) */}
+      {/* Subtract button (-50ms) */}
       <button
         type="button"
         disabled={disabled || !onShift}
-        onClick={() => handleApply(1)}
-        className="flex items-center gap-0.5 rounded px-1.5 py-0.5 font-mono text-[11px] font-medium text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-        title={`Shift all cues forward by +${currentStep}ms (delay)`}
+        onClick={() => handleApply(-1)}
+        className="flex items-center gap-0.5 rounded px-1.5 py-0.5 font-mono text-[11px] font-medium text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+        title={`Shift all cues backward by -${currentStep}ms (advance)`}
       >
-        <Plus className="h-2.5 w-2.5" />
+        <Minus className="h-2.5 w-2.5" />
         <span>{currentStep}ms</span>
       </button>
 
@@ -87,15 +87,15 @@ export function QuickTimeShift({ onShift, disabled = false, className = "" }: Qu
         />
       </div>
 
-      {/* Subtract button (-50ms) */}
+      {/* Add button (+50ms) */}
       <button
         type="button"
         disabled={disabled || !onShift}
-        onClick={() => handleApply(-1)}
-        className="flex items-center gap-0.5 rounded px-1.5 py-0.5 font-mono text-[11px] font-medium text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-        title={`Shift all cues backward by -${currentStep}ms (advance)`}
+        onClick={() => handleApply(1)}
+        className="flex items-center gap-0.5 rounded px-1.5 py-0.5 font-mono text-[11px] font-medium text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+        title={`Shift all cues forward by +${currentStep}ms (delay)`}
       >
-        <Minus className="h-2.5 w-2.5" />
+        <Plus className="h-2.5 w-2.5" />
         <span>{currentStep}ms</span>
       </button>
 

@@ -513,9 +513,8 @@ export default function SubtitleEditorPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => setShowReplaceBar(!showReplaceBar)}
-                  className={`gap-1.5 h-8 text-xs ${
-                    showReplaceBar ? "bg-white/[0.08] text-white border-white/[0.2]" : "text-slate-300 hover:text-white"
-                  }`}
+                  className={`gap-1.5 h-8 text-xs ${showReplaceBar ? "bg-white/[0.08] text-white border-white/[0.2]" : "text-slate-300 hover:text-white"
+                    }`}
                   title="Search and Replace across all cues"
                 >
                   <Replace className="h-3.5 w-3.5" />
@@ -531,25 +530,25 @@ export default function SubtitleEditorPage() {
                     className="bg-transparent text-blue-400 font-medium focus:outline-none cursor-pointer"
                   >
                     <option value="en" className="bg-[#12151b] text-white">
-                      🇺🇸 English (Direct)
+                      🇺🇸 English
                     </option>
                     <option value="ml" className="bg-[#12151b] text-white">
-                      🇮🇳 Malayalam (Manglish)
+                      🇮🇳 Malayalam
                     </option>
                     <option value="hi" className="bg-[#12151b] text-white">
-                      🇮🇳 Hindi (Hinglish)
+                      🇮🇳 Hindi
                     </option>
                     <option value="ta" className="bg-[#12151b] text-white">
-                      🇮🇳 Tamil (Tanglish)
+                      🇮🇳 Tamil
                     </option>
                     <option value="te" className="bg-[#12151b] text-white">
-                      🇮🇳 Telugu (Phonetic)
+                      🇮🇳 Telugu
                     </option>
                     <option value="bn" className="bg-[#12151b] text-white">
-                      🇧🇩 Bengali (Phonetic)
+                      🇧🇩 Bengali
                     </option>
                     <option value="ar" className="bg-[#12151b] text-white">
-                      🇸🇦 Arabic (Phonetic)
+                      🇸🇦 Arabic
                     </option>
                   </select>
                 </div>
@@ -723,11 +722,10 @@ export default function SubtitleEditorPage() {
                     return (
                       <div
                         key={cue.id}
-                        className={`rounded-lg border transition-colors p-3.5 space-y-2.5 ${
-                          isActive
+                        className={`rounded-lg border transition-colors p-3.5 space-y-2.5 ${isActive
                             ? "border-blue-500/60 bg-blue-500/[0.03] ring-1 ring-blue-500/20"
                             : "border-white/[0.08] bg-[#12151b] hover:border-white/[0.14]"
-                        }`}
+                          }`}
                       >
                         {/* Cue Header with Timings & Actions */}
                         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.06] text-xs">
@@ -765,11 +763,11 @@ export default function SubtitleEditorPage() {
                                   prev.map((c) =>
                                     c.id === cue.id
                                       ? {
-                                          ...c,
-                                          originalText: newText,
-                                          settings: newSettings !== undefined ? newSettings : c.settings,
-                                          charCount: newText.length,
-                                        }
+                                        ...c,
+                                        originalText: newText,
+                                        settings: newSettings !== undefined ? newSettings : c.settings,
+                                        charCount: newText.length,
+                                      }
                                       : c
                                   )
                                 );
@@ -845,9 +843,8 @@ export default function SubtitleEditorPage() {
 
                           {/* End Timestamp */}
                           <div
-                            className={`flex items-center gap-1.5 bg-[#161a22] border rounded-md px-2 py-1 ${
-                              isTimingInvalid ? "border-red-500 text-red-400" : "border-white/[0.08]"
-                            }`}
+                            className={`flex items-center gap-1.5 bg-[#161a22] border rounded-md px-2 py-1 ${isTimingInvalid ? "border-red-500 text-red-400" : "border-white/[0.08]"
+                              }`}
                           >
                             <span className="text-slate-400 font-mono text-[11px] w-10">End:</span>
                             <input
@@ -897,8 +894,8 @@ export default function SubtitleEditorPage() {
                                   (cue.readingSpeedCps || 0) > 22
                                     ? "text-red-400 font-bold"
                                     : (cue.readingSpeedCps || 0) > 17
-                                    ? "text-amber-400 font-medium"
-                                    : "text-slate-400"
+                                      ? "text-amber-400 font-medium"
+                                      : "text-slate-400"
                                 }
                               >
                                 {cue.readingSpeedCps || 0} CPS

@@ -12,6 +12,167 @@ export interface BatchTranslationResult {
  * Free translation engine using public Google Translate endpoint
  * Bundles cues with delimiter to preserve 1:1 segment mapping efficiently
  */
+
+/**
+ * Safe, sanitized user-facing messages preventing information exposure (OWASP CWE-209).
+ * Internal URLs, HTTP status codes, upstream provider names, and stack traces
+ * are completely masked from external actors and client responses.
+ */
+const SAFE_ERRORS = {
+  RATE_LIMITED: "Translation service is momentarily busy. Please try again shortly.",
+  UNAVAILABLE: "Translation temporarily unavailable. Please try again in a few moments.",
+  FAILED: "Unable to complete translation. Please try again later.",
+} as const;
+
+/**
+ * Pause execution for the given milliseconds.
+ * In test environment, automatically reduces sleep to avoid slowing unit tests.
+ */
+function sleep(ms: number): Promise<void> {
+  const duration = process.env.NODE_ENV === "test" ? Math.min(ms, 10) : ms;
+  return new Promise((resolve) => setTimeout(resolve, duration));
+}
+
+/**
+ * Result from a raw Google Translate request
+ */
+interface GoogleTranslateResponse {
+  translatedText: string;
+  detectedSourceLang?: string;
+}
+
+/**
+ * Execute call to Google Translate free endpoint with exponential backoff and security headers.
+ * Retries up to `maxRetries` on rate limits or transient errors.
+ */
+async function fetchGoogleTranslate(
+  text: string,
+  sourceLang: string,
+  targetLang: string,
+  maxRetries = 3
+): Promise<GoogleTranslateResponse> {
+  const src = sourceLang === "auto" ? "auto" : sourceLang;
+  const tgt = targetLang;
+
+  const params = new URLSearchParams({
+    client: "gtx",
+    sl: src,
+    tl: tgt,
+    dt: "t",
+    q: text,
+  });
+
+  const url = `https://translate.googleapis.com/translate_a/single?${params.toString()}`;
+
+  let lastError: Error | null = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: "GET",
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+          Accept: "*/*",
+          "Accept-Language": "en-US,en;q=0.9",
+        },
+        signal: AbortSignal.timeout(15000),
+      });
+
+      if (res.status === 429) {
+        if (attempt < maxRetries) {
+          // Exponential backoff with jitter: 1.5s, 3s, 6s...
+          const delay = 1500 * Math.pow(2, attempt) + Math.random() * 400;
+          await sleep(delay);
+          continue;
+        }
+        // Mask specific status code in thrown error
+        throw new TranslationError("RATE_LIMITED", SAFE_ERRORS.RATE_LIMITED, 429);
+      }
+
+      if (!res.ok) {
+        if (res.status >= 500 && attempt < maxRetries) {
+          await sleep(1000 * Math.pow(2, attempt));
+          continue;
+        }
+        throw new TranslationError("SERVICE_UNAVAILABLE", SAFE_ERRORS.UNAVAILABLE, 503);
+      }
+
+      const data: unknown = await res.json();
+
+      if (!Array.isArray(data) || !Array.isArray(data[0])) {
+        throw new TranslationError("TRANSLATION_FAILED", SAFE_ERRORS.FAILED, 500);
+      }
+
+      const translatedText = data[0]
+        .filter(
+          (segment: unknown): segment is [string, ...unknown[]] =>
+            Array.isArray(segment) && typeof segment[0] === "string"
+        )
+        .map((segment) => segment[0])
+        .join("");
+
+      if (!translatedText) {
+        throw new TranslationError("TRANSLATION_FAILED", SAFE_ERRORS.FAILED, 500);
+      }
+
+      const detectedSourceLang =
+        Array.isArray(data) && typeof data[2] === "string" ? data[2] : undefined;
+
+      return { translatedText, detectedSourceLang };
+    } catch (err: unknown) {
+      if (err instanceof TranslationError) {
+        lastError = err;
+      } else {
+        // Obfuscate underlying network error / node fetch error to prevent leaking technical details
+        lastError = new TranslationError("SERVICE_UNAVAILABLE", SAFE_ERRORS.UNAVAILABLE, 503);
+      }
+
+      if (attempt < maxRetries) {
+        await sleep(1000 * Math.pow(2, attempt));
+        continue;
+      }
+    }
+  }
+
+  throw lastError || new TranslationError("SERVICE_UNAVAILABLE", SAFE_ERRORS.UNAVAILABLE, 503);
+}
+
+/**
+ * Chunk cues into mini-batches to prevent hitting URL length limits and rate limits.
+ * Combines up to 10 cues or 1200 characters per chunk.
+ */
+function chunkCues(cues: SubtitleCue[], maxChunkSize = 10, maxChars = 1200): SubtitleCue[][] {
+  const chunks: SubtitleCue[][] = [];
+  let currentChunk: SubtitleCue[] = [];
+  let currentChars = 0;
+
+  for (const cue of cues) {
+    const cueLen = cue.originalText.length + 30; // delimiter overhead estimate
+    if (
+      currentChunk.length >= maxChunkSize ||
+      (currentChunk.length > 0 && currentChars + cueLen > maxChars)
+    ) {
+      chunks.push(currentChunk);
+      currentChunk = [];
+      currentChars = 0;
+    }
+    currentChunk.push(cue);
+    currentChars += cueLen;
+  }
+
+  if (currentChunk.length > 0) {
+    chunks.push(currentChunk);
+  }
+
+  return chunks;
+}
+
+/**
+ * Free translation engine using public Google Translate endpoint
+ * Bundles cues with delimiter to preserve 1:1 segment mapping efficiently
+ * and applies rate-limit backoff, request pacing, and OWASP-compliant error masking.
+ */
 export async function translateWithFreeEngine(
   cues: SubtitleCue[],
   sourceLang: string,
@@ -20,72 +181,139 @@ export async function translateWithFreeEngine(
   const src = sourceLang === "auto" ? "auto" : sourceLang;
   const tgt = targetLang;
 
-  // We process cues in mini batches of up to 15 cues to maintain delimiter stability
   const translatedCues: SubtitleCue[] = [];
   const errors: string[] = [];
+  let detectedSourceLang: string | undefined = undefined;
 
-  for (let i = 0; i < cues.length; i++) {
-    const cue = cues[i];
+  // Separate non-empty cues from empty cues
+  const nonEmptyCues: SubtitleCue[] = [];
+  const emptyCueMap = new Map<number, SubtitleCue>();
+
+  for (const cue of cues) {
     if (!cue.originalText.trim()) {
-      translatedCues.push({
+      emptyCueMap.set(cue.id, {
         ...cue,
         translatedText: "",
         status: "completed",
+        charCount: 0,
+        readingSpeedCps: 0,
       });
-      continue;
+    } else {
+      nonEmptyCues.push(cue);
+    }
+  }
+
+  // If there are no non-empty cues to translate, return early
+  if (nonEmptyCues.length === 0) {
+    return {
+      cues: cues.map((c) => emptyCueMap.get(c.id)!),
+    };
+  }
+
+  // Chunk non-empty cues into mini-batches
+  const chunks = chunkCues(nonEmptyCues, 10, 1200);
+  const translatedMap = new Map<number, string>();
+
+  for (let ci = 0; ci < chunks.length; ci++) {
+    const chunk = chunks[ci];
+
+    // Pace requests: wait 400ms between chunks to avoid bursting
+    if (ci > 0) {
+      await sleep(400);
     }
 
     try {
-      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(
-        src
-      )}&tl=${encodeURIComponent(tgt)}&dt=t&q=${encodeURIComponent(cue.originalText)}`;
+      if (chunk.length === 1) {
+        // Single cue: translate directly without delimiter
+        const single = chunk[0];
+        const res = await fetchGoogleTranslate(single.originalText, src, tgt);
+        translatedMap.set(single.id, res.translatedText.trim());
+        if (!detectedSourceLang && res.detectedSourceLang) {
+          detectedSourceLang = res.detectedSourceLang;
+        }
+      } else {
+        // Multi-cue batch: bundle with delimiter
+        const bundledText = chunk
+          .map((c) => `[[---${c.id}---]]\n${c.originalText}`)
+          .join("\n\n");
 
-      const res = await fetch(url, {
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        },
-      });
+        const res = await fetchGoogleTranslate(bundledText, src, tgt);
+        if (!detectedSourceLang && res.detectedSourceLang) {
+          detectedSourceLang = res.detectedSourceLang;
+        }
 
-      if (!res.ok) {
-        throw new Error(`Translation endpoint HTTP error ${res.status}`);
-      }
+        // Split by delimiter regex: matches [[---ID---]] with optional spaces
+        const parts = res.translatedText.split(/\[\[\s*---\s*(\d+)\s*---\s*\]\]/);
+        for (let p = 1; p < parts.length; p += 2) {
+          const id = parseInt(parts[p], 10);
+          const text = parts[p + 1]?.trim() ?? "";
+          if (!isNaN(id)) {
+            translatedMap.set(id, text);
+          }
+        }
 
-      const data = await res.json();
-      // Google Translate response format: [[["translated text", "original text", ...], ...], ...]
-      let translatedText = "";
-      if (Array.isArray(data) && Array.isArray(data[0])) {
-        for (const segment of data[0]) {
-          if (Array.isArray(segment) && segment[0]) {
-            translatedText += segment[0];
+        // Check if any cue in this chunk missed its delimiter in Google Translate response
+        for (const cue of chunk) {
+          if (!translatedMap.has(cue.id)) {
+            // Fallback: translate this missing cue individually
+            await sleep(300);
+            const fallbackRes = await fetchGoogleTranslate(cue.originalText, src, tgt);
+            translatedMap.set(cue.id, fallbackRes.translatedText.trim());
           }
         }
       }
-
-      const duration = Math.max(0.1, cue.endSeconds - cue.startSeconds);
-
-      translatedCues.push({
-        ...cue,
-        translatedText: translatedText.trim(),
-        status: "completed",
-        charCount: translatedText.length,
-        readingSpeedCps: calculateCPS(translatedText, duration),
-      });
     } catch (err: unknown) {
-      console.error(`Free translation engine failed on cue #${cue.id}:`, err);
-      const safeMessage = "Translation temporarily unavailable.";
-      errors.push(`Cue #${cue.id}: ${safeMessage}`);
+      // Diagnostic server-side log avoiding full query or sensitive data leakage
+      console.error(`[Translation Service]: Free engine batch #${ci + 1} failed.`);
+
+      const isRateLimit =
+        err instanceof TranslationError && err.code === "RATE_LIMITED";
+      const safeMessage = isRateLimit
+        ? SAFE_ERRORS.RATE_LIMITED
+        : SAFE_ERRORS.UNAVAILABLE;
+
+      for (const cue of chunk) {
+        errors.push(`Cue #${cue.id}: ${safeMessage}`);
+        // Keep in translatedMap as fallback original text
+        translatedMap.set(cue.id, cue.originalText);
+      }
+
+      // If rate limited after retries, stop further chunks to protect client IP
+      if (isRateLimit) {
+        for (let rem = ci + 1; rem < chunks.length; rem++) {
+          for (const cue of chunks[rem]) {
+            errors.push(`Cue #${cue.id}: ${safeMessage}`);
+            translatedMap.set(cue.id, cue.originalText);
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  // Assemble final cues preserving original order
+  for (const cue of cues) {
+    if (emptyCueMap.has(cue.id)) {
+      translatedCues.push(emptyCueMap.get(cue.id)!);
+    } else {
+      const translated = translatedMap.get(cue.id) ?? cue.originalText;
+      const duration = Math.max(0.1, cue.endSeconds - cue.startSeconds);
+      const hasError = errors.some((e) => e.startsWith(`Cue #${cue.id}:`));
+
       translatedCues.push({
         ...cue,
-        translatedText: cue.originalText, // fallback to original
-        status: "error",
-        error: safeMessage,
+        translatedText: translated,
+        status: hasError ? "error" : "completed",
+        error: hasError ? SAFE_ERRORS.UNAVAILABLE : undefined,
+        charCount: translated.length,
+        readingSpeedCps: calculateCPS(translated, duration),
       });
     }
   }
 
   return {
     cues: translatedCues,
+    detectedSourceLang,
     errors: errors.length > 0 ? errors : undefined,
   };
 }
@@ -121,15 +349,15 @@ export async function translateWithGemini(
   const toneNote = settings.tone ? `\nTarget tone: ${settings.tone} style.` : "";
 
   const systemInstruction = `You are a professional subtitle translator and localizer.
-Translate the subtitle lines from ${settings.sourceLang === "auto" ? "the detected language" : settings.sourceLang} into ${settings.targetLang}.
-Preserve line breaks, punctuation rhythm, and HTML formatting tags (like <i>, <b>) if present.
-Keep the lines concise and suitable for subtitle reading speeds.${toneNote}${glossaryNote}
+    Translate the subtitle lines from ${settings.sourceLang === "auto" ? "the detected language" : settings.sourceLang} into ${settings.targetLang}.
+    Preserve line breaks, punctuation rhythm, and HTML formatting tags (like <i>, <b>) if present.
+    Keep the lines concise and suitable for subtitle reading speeds.${toneNote}${glossaryNote}
 
-Return ONLY valid JSON matching this exact structure:
-[
-  {"id": 1, "text": "Translated text"}
-]
-Do not wrap in markdown or backticks.`;
+    Return ONLY valid JSON matching this exact structure:
+    [
+      {"id": 1, "text": "Translated text"}
+    ]
+    Do not wrap in markdown or backticks.`;
 
   const payload = {
     contents: [
@@ -232,9 +460,9 @@ export async function translateWithOpenAI(
   }));
 
   const systemPrompt = `You are a professional subtitle translator and dialogue adapter.
-Translate each subtitle cue into ${settings.targetLang}.
-Preserve formatting tags (e.g. <i>, <b>) and keep phrasing concise for reading speed.
-Output JSON only with schema: [ { "id": number, "text": string } ]`;
+    Translate each subtitle cue into ${settings.targetLang}.
+    Preserve formatting tags (e.g. <i>, <b>) and keep phrasing concise for reading speed.
+    Output JSON only with schema: [ { "id": number, "text": string } ]`;
 
   const res = await fetch(url, {
     method: "POST",
