@@ -193,13 +193,23 @@ export function SettingsModal({ isOpen, onClose, settings, onSave }: SettingsMod
                 <div className="pt-2">
                   <label className="text-xs text-slate-300 block mb-1">Model Selection</label>
                   <select
-                    value={localSettings.model || "gemini-2.5-flash"}
+                    value={localSettings.model || "gemini-3.8-flash"}
                     onChange={(e) => setLocalSettings((p) => ({ ...p, model: e.target.value }))}
                     className="w-full bg-slate-800/80 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
                   >
-                    <option value="gemini-2.5-flash">Gemini 2.5 Flash (Fast & recommended)</option>
-                    <option value="gemini-flash-lite-latest">Gemini Flash-Lite (Ultra fast)</option>
-                    <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro (Deep nuance & context)</option>
+                    {/* Recommended / Balanced Models */}
+                    <option value="gemini-3.8-flash">Gemini 3.8 Flash (Recommended - Fast & Smart)</option>
+                    <option value="gemini-3.6-flash">Gemini 3.6 Flash (Fast & Reliable)</option>
+                    <option value="gemini-2.5-flash">Gemini 2.5 Flash (Legacy Fast)</option>
+                    
+                    {/* Ultra-Lightweight & High-Volume Models */}
+                    <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Ultra Fast & Low Latency)</option>
+                    <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite (Lightweight & Cheap)</option>
+                    <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (Legacy Ultra Fast)</option>
+                    
+                    {/* Auto-Updating Aliases */}
+                    <option value="gemini-flash-latest">Gemini Flash (Auto-latest)</option>
+                    <option value="gemini-flash-lite-latest">Gemini Flash-Lite (Auto-latest)</option>
                   </select>
                 </div>
               )}
