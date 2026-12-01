@@ -1,163 +1,152 @@
 # Installation & Setup Guide
 
-This guide walks you through setting up Subtivio for local development, testing, and production builds across Linux, macOS, and Windows.
+This guide covers setting up Subtivio locally in zero-configuration fallback mode, connecting optional cloud services, running verification scripts, and resolving common setup issues.
 
 ---
 
 ## Prerequisites
 
-Before starting, ensure you have the following installed:
-
-- **Node.js:** Version `18.18.0` or higher (`20+` LTS is strongly recommended). Check with:
-  ```bash
-  node --version
-  ```
-- **Git:** Check with:
-  ```bash
-  git --version
-  ```
-- **Package Manager:** `npm` (included with Node.js), `pnpm`, `yarn`, or `bun`.
+- **Node.js:** `18.18.0` or higher (`20+` LTS recommended). Verify with `node -v`.
+- **Git:** Verify with `git --version`.
+- **Package Manager:** `npm` (bundled with Node.js), `pnpm`, `yarn`, or `bun`.
 
 ---
 
-## Quick Setup (Zero-Config / Local Fallback Mode)
+## Option 1: Zero-Config Local Setup (Recommended for Development)
 
-Subtivio is architected with graceful local fallbacks. You can run the entire platform **without setting up MongoDB, Backblaze B2, or any paid AI API keys**.
+Subtivio automatically falls back to local implementations when external credentials are absent, so you can develop and test without MongoDB, Backblaze B2, Resend, or paid LLM keys.
 
-1. **Clone the repository:**
+1. Clone and install dependencies:
+
    ```bash
    git clone https://github.com/Rahul0070050/SubLingo.git subtivio
    cd subtivio
-   ```
-
-2. **Install project dependencies:**
-   ```bash
    npm install
    ```
 
-3. **Start the development server:**
+2. Start the development server:
+
    ```bash
    npm run dev
    ```
 
-4. **Open in browser:**
-   Navigate to [http://localhost:3000](http://localhost:3000).
+3. Open [http://localhost:3000](http://localhost:3000).
 
-In this mode:
-- Translations use the built-in free translation engine.
-- Subtitle catalogs and authentication tokens are persisted locally in `.published_subtitles.json` and `.auth_store.json`.
-- Authentication OTPs are printed directly to your developer terminal console.
-- Subtitle downloads and storage operate through in-memory and local browser buffers.
+### Behavior in Local Fallback Mode
 
----
-
-## Full Cloud Setup (Production & External Services)
-
-To test cloud persistence, cloud object storage, or commercial LLMs (Gemini, OpenAI, DeepL), configure `.env.local`:
-
-1. **Copy the environment template:**
-   ```bash
-   cp .env.example .env.local
-   ```
-
-2. **Configure optional services in `.env.local`:**
-
-   ### MongoDB (Optional Database)
-   - Create a free cloud database at [MongoDB Atlas](https://www.mongodb.com/cloud/atlas), or run locally via Docker:
-     ```bash
-     docker run -d -p 27017:27017 --name subtivio-mongo mongo:latest
-     ```
-   - Update `.env.local`:
-     ```env
-     MONGODB_URI=mongodb://localhost:27017/subtivio
-     MONGODB_DB_NAME=subtivio
-     ```
-
-   ### Resend (Optional Live Email OTPs)
-   - Obtain an API key from [Resend](https://resend.com/api-keys).
-   - Set in `.env.local`:
-     ```env
-     RESEND_API_KEY=re_your_api_key_here
-     RESEND_FROM_EMAIL=Subtivio <onboarding@resend.dev>
-     ```
-
-   ### AI Translation Engines (Optional)
-   - **Google Gemini:** Free key at [Google AI Studio](https://aistudio.google.com/app/apikey).
-     ```env
-     GEMINI_API_KEY=AIzaSy...
-     ```
-   - **OpenAI:** API key at [OpenAI Platform](https://platform.openai.com/api-keys).
-     ```env
-     OPENAI_API_KEY=sk-proj-...
-     ```
-   - **DeepL:** Free or Pro key at [DeepL API](https://www.deepl.com/pro-api).
-     ```env
-     DEEPL_API_KEY=...:fx
-     ```
-
-   ### Backblaze B2 (Optional S3-Compatible Cloud Storage)
-   - Create a bucket at [Backblaze B2](https://www.backblaze.com/b2/cloud-storage.html).
-   - Set credentials in `.env.local`:
-     ```env
-     B2_ENDPOINT=https://s3.us-east-005.backblazeb2.com
-     B2_REGION=us-east-005
-     B2_KEY_ID=your_application_key_id
-     B2_APPLICATION_KEY=your_application_key
-     B2_BUCKET_NAME=your_bucket_name
-     ```
+- **Translation:** Uses `free-engine` (public Google Translate endpoint with batching and backoff).
+- **Persistence:** Community subtitles and auth sessions/passkeys write to `.published_subtitles.json` and `.auth_store.json` in the project root (both gitignored).
+- **Auth Emails:** 6-digit login OTPs print to server `stdout` (`[RESEND SIMULATION]`) and are returned in `previewOtp` from `POST /api/auth/send-otp`.
+- **File Downloads:** Exported and published subtitle downloads serialize directly in memory.
 
 ---
 
-## Build and Production Scripts
+## Option 2: Cloud & External Provider Setup
+
+Create `.env.local` from the template:
 
 ```bash
-# Build the Next.js application for production
-npm run build
+cp .env.example .env.local
+```
 
-# Start the compiled production server
-npm run start
+Configure only the services you need (see [docs/configuration.md](./configuration.md) for all options):
 
-# Run ESLint to check code quality
-npm run lint
+### MongoDB (Database Persistence)
 
-# Run the Vitest unit test suite
-npm test
+Run locally via Docker:
+
+```bash
+docker run -d -p 27017:27017 --name subtivio-mongo mongo:latest
+```
+
+Or use a [MongoDB Atlas](https://www.mongodb.com/cloud/atlas) cluster, then set in `.env.local`:
+
+```env
+MONGODB_URI=mongodb://localhost:27017/subtivio
+MONGODB_DB_NAME=subtivio
+```
+
+### Resend (Live OTP Email Delivery)
+
+Get an API key from [resend.com/api-keys](https://resend.com/api-keys):
+
+```env
+RESEND_API_KEY=re_your_api_key_here
+RESEND_FROM_EMAIL=Subtivio <onboarding@resend.dev>
+```
+
+### Commercial AI Translation Keys
+
+```env
+GEMINI_API_KEY=AIzaSy...
+OPENAI_API_KEY=sk-proj-...
+DEEPL_API_KEY=...:fx
+```
+
+> [!NOTE]
+> Users can also supply Gemini or OpenAI keys directly in the browser UI via the Settings modal without configuring server environment variables.
+
+### Backblaze B2 (S3-Compatible Object Storage)
+
+```env
+B2_ENDPOINT=https://s3.us-east-005.backblazeb2.com
+B2_REGION=us-east-005
+B2_KEY_ID=your_application_key_id
+B2_APPLICATION_KEY=your_application_key
+B2_BUCKET_NAME=your_bucket_name
 ```
 
 ---
 
-## Troubleshooting & FAQ
+## Build, Test & Lint Commands
 
-### 1. Port 3000 is already in use
-If another service is running on port 3000, specify a different port:
+```bash
+npm run dev           # Start Next.js dev server on port 3000
+npm run build         # Compile production build (runs `next build --webpack`)
+npm run start         # Start compiled production server
+npm test              # Run Vitest unit tests once
+npx tsc --noEmit      # Run strict TypeScript type check
+npm run lint          # Run ESLint 9 checks
+```
+
+---
+
+## Troubleshooting
+
+### Port 3000 Already in Use
+
+Start the dev server on an alternate port:
+
 ```bash
 npx next dev -p 3001
 ```
 
-### 2. "MongoDB connection error" or timeout
-If `MONGODB_URI` is specified but MongoDB is unreachable:
-- Ensure your MongoDB Docker container or Atlas IP whitelist allows connections.
-- If you do not need MongoDB for your current task, simply comment out `MONGODB_URI` in `.env.local`. Subtivio will instantly switch to its automatic file-based store.
+### MongoDB Connection Timeout or Failure
 
-### 3. "No Resend API key found"
-This is an informational warning in development. When `RESEND_API_KEY` is empty, Subtivio simulates email delivery and logs the 6-digit OTP code directly to the terminal stdout:
-```text
-[RESEND SIMULATION] 📧 To: user@example.com | Verification OTP: 123456
-```
-Copy the 6-digit OTP from the terminal and paste it into the UI login modal.
+If `MONGODB_URI` is set to an unreachable host, `getMongoClient()` catches the error and returns `null`, falling back to local JSON storage. To silence connection warnings during offline work, remove or comment out `MONGODB_URI` in `.env.local`.
 
-### 4. Windows PowerShell execution policy
-If `npm` or `npx` commands are blocked by Windows PowerShell script restrictions:
+### OTP Emails Not Arriving Locally
+
+1. When `RESEND_API_KEY` is unset, Subtivio logs the 6-digit OTP to the terminal running `npm run dev`:
+   ```text
+   [RESEND SIMULATION] 📧 To: user@gmail.com | Verification OTP: 123456
+   ```
+2. Login enforces a trusted email domain allowlist (`COMMON_TRUSTED_EMAIL_DOMAINS` in `src/lib/auth/store.ts`, including Gmail, Outlook, Yahoo, iCloud, Proton, Zoho, and AOL). Disposable domains are rejected.
+
+### Windows PowerShell Script Execution Policy
+
+If PowerShell blocks `npm` or `npx` scripts:
+
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 ```
 
-### 5. Node.js version incompatibility
-If you see unexpected syntax errors during build, ensure your active Node version is at least 18.18:
+### Node.js Version Errors
+
+Verify your active version is `>= 18.18.0`:
+
 ```bash
 node -v
 ```
-Use [nvm](https://github.com/nvm-sh/nvm) (macOS/Linux) or [nvm-windows](https://github.com/coreybutler/nvm-windows) to switch to Node 20 LTS:
-```bash
-nvm use 20
-```
+
+Switch to Node 20 LTS using [nvm](https://github.com/nvm-sh/nvm) or [nvm-windows](https://github.com/coreybutler/nvm-windows).

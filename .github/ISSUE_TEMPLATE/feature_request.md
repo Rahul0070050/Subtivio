@@ -1,32 +1,26 @@
 ---
 name: Feature Request
-about: Suggest an idea or enhancement for Subtivio
+about: Propose an enhancement or new capability for Subtivio
 title: "[FEAT] "
 labels: enhancement
 assignees: ''
 ---
 
 ## Problem Statement
-Is your feature request related to a problem? Please describe clearly.
-*Example: "I am always frustrated when translating Japanese subtitles because..."*
+What limitation or workflow gap does this address?
 
 ## Proposed Solution
-Describe the solution or feature you would like to see added.
+Describe the desired behavior, API change, or UI workflow.
 
-## Alternative Solutions Considered
-Describe any alternative solutions, workflows, or workarounds you've considered.
+## Affected Areas
+- [ ] Subtitle parsing or serialization (`.srt`, `.vtt`, new formats)
+- [ ] Translation engines (`src/lib/translation/`)
+- [ ] Phonetic transliteration (`src/lib/transliteration/`)
+- [ ] Timeline editor or video preview (`src/app/editor/`, `src/components/studio/`)
+- [ ] Community catalog, auth, or cloud storage (`src/app/subtitles/`, `src/lib/auth/`, `src/lib/storage/`)
 
-## Subtitle Formats or Engines Involved
-Does this feature involve:
-- [ ] Subtitle formats (SRT, WebVTT, ASS/SSA, TTML, etc.)
-- [ ] Translation engine providers (Gemini, OpenAI, DeepL, Anthropic, Ollama, etc.)
-- [ ] Transliteration and script conversion
-- [ ] Timeline editing and sync controls
-- [ ] Video playback and overlay styling
-- [ ] Subtitle export or publishing hub
-
-## User Experience / Mockups
-If applicable, describe how the user interface would look or function, or attach sketches/mockups.
+## Alternatives Considered
+Any workarounds or alternative designs considered.
 
 ## Additional Context
-Add any other context, technical references, or external specifications here.
+Specifications, sample subtitle files, or references.

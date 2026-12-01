@@ -1,87 +1,77 @@
 # Core Domain Libraries (`src/lib`)
 
-This directory houses the core business logic, algorithmic engines, subtitle parsers, serializers, translation providers, and persistence adapters for Subtivio.
+Shared TypeScript business logic, subtitle parsers and serializers, translation orchestrators, transliteration clients, authentication, and persistence adapters. All modules use the `@/*` path alias mapped to `src/*`.
 
 ---
 
-## Directory Overview
+## Directory Layout
 
 ```text
 src/lib/
-├── auth/                    # Authentication, OTP generation, and master passkeys
-│   ├── AuthContext.tsx      # React context provider for client-side auth state
-│   ├── store.ts             # Auth session store (MongoDB with .auth_store.json fallback)
-│   └── types.ts             # Auth records and session data models
-├── db/                      # Database client
-│   └── mongodb.ts           # Cached MongoDB client connection pool
-├── email/                   # Outgoing email dispatch
-│   └── resend.ts            # Resend client wrapper with developer console simulation
-├── storage/                 # Cloud object storage
-│   └── b2.ts                # Backblaze B2 S3 SDK wrapper with local storage fallback
-├── subtitles/               # Subtitle parsing, retiming, and serialization
-│   ├── parser.ts            # Deterministic SRT and WebVTT parser
-│   ├── serializer.ts        # SRT and WebVTT formatting & export engine
-│   ├── storage.ts           # Cross-workspace browser localStorage session persistence
-│   ├── publishedStore.ts    # Community subtitle storage (MongoDB or local fallback)
-│   ├── samples.ts           # Curated demo subtitle files (Sci-Fi, Tech, etc.)
-│   └── types.ts             # Core subtitle cue and file interfaces
-├── translation/             # Multi-engine translation pipeline
-│   ├── engine.ts            # Translation orchestrator (Free Engine, Gemini, OpenAI, DeepL)
-│   ├── errors.ts            # Error sanitization and OWASP CWE-209 data protection
-│   └── languages.ts         # Supported language codes, names, and directionality
-├── transliteration/         # Indic phonetic transliteration
-│   ├── languages.ts         # Transliteration language configs and ITC mapping
-│   └── transliterateClient.ts # API client with client-side memory caching
-└── utils/                   # General utility functions
-    ├── uuid.ts              # RFC4122-compliant UUID generation
-    └── utils.ts             # Tailwind class merging (clsx + tailwind-merge)
+├── auth/
+│   ├── AuthContext.tsx            # Client-side auth React context
+│   ├── store.ts                   # OTP/passkey logic (MongoDB or .auth_store.json)
+│   ├── types.ts                   # OtpRecord, PasskeyRecord, UserSession
+│   └── __tests__/auth.test.ts
+├── db/
+│   └── mongodb.ts                 # HMR-safe MongoDB client + TTL index initialization
+├── email/
+│   └── resend.ts                  # Resend email sender with stdout dev simulation
+├── storage/
+│   ├── b2.ts                      # Backblaze B2 S3 client + presigned URLs
+│   └── __tests__/b2.test.ts
+├── subtitles/
+│   ├── parser.ts                  # parseSRT(), parseVTT(), parseSubtitleFile(), calculateCPS()
+│   ├── serializer.ts              # serializeSRT(), serializeVTT(), serializeSubtitles()
+│   ├── storage.ts                 # Browser localStorage sync (`subtivio_current_subtitles`)
+│   ├── publishedStore.ts          # Community catalog store (MongoDB or .published_subtitles.json)
+│   ├── samples.ts                 # Built-in sample subtitle tracks
+│   ├── types.ts                   # SubtitleCue, SubtitleFile, TranslationSettings, ExportOptions
+│   └── __tests__/
+├── translation/
+│   ├── engine.ts                  # Free Engine, Gemini, OpenAI, and DeepL orchestrator
+│   ├── errors.ts                  # TranslationError & OWASP CWE-209 sanitizeTranslationError()
+│   ├── languages.ts               # SUPPORTED_LANGUAGES & getLanguageName()
+│   └── __tests__/
+├── transliteration/
+│   ├── languages.ts               # TRANSLITERATION_MAP & getTransliterationConfig()
+│   ├── transliterateClient.ts     # Client cache + offline Manglish fallback dictionary
+│   └── __tests__/
+├── utils/
+│   ├── uuid.ts                    # RFC4122 UUID generation (`generateUUID`)
+│   └── __tests__/uuid.test.ts
+├── __tests__/                     # Shared lib tests (if added)
+└── utils.ts                       # `cn()` helper (`clsx` + `tailwind-merge`)
 ```
 
 ---
 
-## Core Algorithms & Subsystems
+## Core Subsystems & Constraints
 
-### 1. Subtitle Parser (`parser.ts`)
-- Ingests raw `.srt` or `.vtt` strings and normalizes line breaks (`CRLF` -> `LF`).
-- Accurately converts timestamp strings (`HH:MM:SS,mmm` and `HH:MM:SS.mmm`) into floating-point seconds (`startSeconds`, `endSeconds`).
-- Retains cue settings (e.g. WebVTT `line:0% align:center`) and inline tags (`<i>`, `<b>`, `<u>`).
+### Subtitles (`src/lib/subtitles/`)
+- **`parser.ts`:** Parses `.srt` and `.vtt` tracks, normalizes `\r\n` to `\n`, skips WebVTT `NOTE` blocks, preserves cue `settings`, and computes `readingSpeedCps` via `calculateCPS()` (HTML tags stripped).
+- **`serializer.ts`:** Exports `translated`, `original`, `bilingual-stacked`, or `bilingual-inline` text, applies millisecond `timeOffsetMs` (clamped at `>= 0`), and normalizes line breaks (`CRLF` when `normalizeLineBreaks` is true).
+- **`storage.ts`:** Persists the active `SubtitleFile` under `localStorage` key `subtivio_current_subtitles` across `/translate` and `/editor`.
 
-### 2. Subtitle Serializer (`serializer.ts`)
-- Serializes `SubtitleCue[]` back into standard `.srt` or `.vtt` format.
-- Supports 4 export modes:
-  - `translated`: Localized text only.
-  - `original`: Source text only.
-  - `bilingual-stacked`: Localized line stacked over source line.
-  - `bilingual-inline`: Format `Localized (Source)`.
-- Applies optional millisecond time offsets globally.
+### Translation (`src/lib/translation/`)
+- **`engine.ts`:** `executeBatchTranslation(cues, settings)` routes to `free-engine`, `gemini`, `openai`, or `deepl`.
+  - Free engine batches up to **10 cues / 1,200 chars** using `[[---<id>---]]` delimiters, paces batches at **400 ms**, retries up to 3 times (`sleep` capped at `10 ms` when `NODE_ENV === "test"`), and falls back to individual cues if a delimiter drops.
+  - LLM engines map responses strictly by `cue.id`, preserving original timestamps.
+- **`errors.ts`:** `sanitizeTranslationError()` strips internal URLs, API keys, and vendor details (OWASP CWE-209) before API routes respond.
 
-### 3. Translation Orchestrator (`translation/engine.ts`)
-- Dispatches subtitle batches to the chosen provider:
-  - **Free Engine:** Translates dialogue via public translation endpoint with exponential backoff and batch slicing.
-  - **Google Gemini:** Leverages Gemini 1.5/2.0 Flash models via structured prompts.
-  - **OpenAI:** Dispatches structured requests to GPT-4o / GPT-4o-mini.
-  - **DeepL:** Interfaces with DeepL Free and Pro API endpoints.
-- Injects glossary pairs to prevent hallucination of character names and technical terms.
-- Enforces tone styles (`natural`, `formal`, `casual`, `literal`).
-
-### 4. Resilient Fallbacks
-All modules under `src/lib` are designed to fail open and fall back gracefully:
-- Missing MongoDB -> Uses `.published_subtitles.json` or `.auth_store.json`.
-- Missing Resend Key -> Prints OTP to terminal `stdout`.
-- Missing B2 Credentials -> Falls back to in-memory buffers.
+### Auth, Email & Storage (`auth/`, `db/`, `email/`, `storage/`)
+- **`auth/store.ts`:** Enforces `COMMON_TRUSTED_EMAIL_DOMAINS`, **10-minute** OTP TTL, **20-second** issue cooldown, and **24-hour** master passkeys.
+- **Fallback Pattern:** Every adapter checks for its environment credentials (`MONGODB_URI`, `RESEND_API_KEY`, `B2_KEY_ID` + `B2_APPLICATION_KEY` + `B2_BUCKET_NAME`) and degrades gracefully to local files or in-memory serialization when unset.
 
 ---
 
-## Running Unit Tests
+## Running Module Tests
 
-Every critical module in `src/lib/` has corresponding tests in `__tests__/`:
+Vitest runs in the `node` environment (`vitest.config.mjs`):
 
 ```bash
-# Run all lib unit tests
-npm test
-
-# Run tests for a specific module
-npx vitest src/lib/subtitles
-npx vitest src/lib/translation
-npx vitest src/lib/auth
+npm test                                  # Run full suite
+npx vitest src/lib/subtitles              # Run subtitle parser & store tests
+npx vitest src/lib/translation            # Run engine & error masking tests
+npx vitest src/lib/auth                   # Run OTP & passkey tests
 ```

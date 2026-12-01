@@ -1,49 +1,39 @@
 ---
 name: Bug Report
-about: Create a report to help us improve Subtivio
+about: Report a reproducible defect in Subtivio
 title: "[BUG] "
 labels: bug
 assignees: ''
 ---
 
 ## Description
-A clear and concise description of the bug.
+Concise summary of the bug.
 
 ## Steps to Reproduce
-1. Go to '...'
-2. Upload subtitle file '...' (or click sample '...')
-3. Select target language '...' and provider '...'
-4. Click '...'
-5. Observe error or unexpected behavior.
+1. Navigate to `...` (`/translate`, `/editor`, `/subtitles`, or `/login`)
+2. Load `.srt` / `.vtt` file or sample preset
+3. Configure language / provider (`free-engine`, `gemini`, `openai`, `deepl`)
+4. Trigger action and observe failure
 
-## Expected Behavior
-A clear description of what you expected to happen.
+## Expected vs. Actual Behavior
+- **Expected:** 
+- **Actual:** 
 
-## Actual Behavior
-A clear description of what actually happened.
-
-## Subtitle Sample / Reproduction Payload
-If applicable, paste a minimal snippet of the affected `.srt` or `.vtt` cue(s):
-
+## Minimal Subtitle Sample
 ```text
 1
 00:00:01,000 --> 00:00:04,000
 Sample dialogue line here.
 ```
 
-## Screenshots or Console Logs
-If applicable, attach screenshots or paste browser/terminal console logs:
-
+## Logs or Screenshots
 ```text
-[Paste error log here]
+[Paste terminal or browser console output]
 ```
 
-## Environment Details
-- **OS:** [e.g. Windows 11, macOS Sequoia, Ubuntu 24.04]
-- **Browser:** [e.g. Chrome 126, Firefox 128, Safari 18]
-- **Node.js Version:** [e.g. 20.12.0]
-- **Subtivio Version / Commit:** [e.g. master @ 2f0f8a9]
-- **Translation Provider Used:** [Free Engine / Gemini / OpenAI / DeepL]
-
-## Additional Context
-Add any other context about the problem here.
+## Environment
+- **OS:** 
+- **Browser:** 
+- **Node.js Version:** 
+- **Commit / Branch:** 
+- **Translation Provider:** 

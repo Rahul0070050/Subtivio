@@ -1,53 +1,49 @@
 # Subtivio
 
 > **AI Subtitle Translation & Frame-Accurate Timing Studio**  
-> Translate, retarget, edit, and synchronize SRT and WebVTT subtitle tracks with zero timing drift, dynamic reading speed metrics, and multi-engine AI localization.
+> Translate, retime, edit, and synchronize SRT and WebVTT subtitle files with zero timestamp drift, real-time reading speed metrics, and multi-engine AI localization.
 
 [![Next.js](https://img.shields.io/badge/Next.js-16.4-black?style=flat-square&logo=next.js)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.3-blue?style=flat-square&logo=react)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-38B2AC?style=flat-square&logo=tailwind-css)](https://tailwindcss.com/)
-[![Tests](https://img.shields.io/badge/Tests-Vitest%20Passed-brightgreen?style=flat-square&logo=vitest)](https://vitest.dev/)
+[![Tests](https://img.shields.io/badge/Tests-Vitest%205-brightgreen?style=flat-square&logo=vitest)](https://vitest.dev/)
 [![License: TBD](https://img.shields.io/badge/License-TBD-lightgrey?style=flat-square)](#license)
 
 ---
 
-<!-- ![Subtivio Studio Landing Page](./public/screenshots/landing-page.png) -->
+## Key Features
 
-## ✨ Key Features
-
-- **⏱️ Frame-Accurate Millisecond Locks:** Separates timecodes from text payloads during translation to completely prevent timestamp drift and cue hallucinations.
-- **🌐 Multi-Engine AI Localization:** Works out of the box with a zero-config built-in engine, with optional support for Google Gemini (1.5/2.0 Flash), OpenAI (GPT-4o/4o-mini), and DeepL.
-- **📊 Characters-Per-Second (CPS) Guard:** Real-time reading speed calculation against international standards (e.g. Netflix $\le 17\text{ CPS}$) to alert against hurried subtitles.
-- **🎬 In-Browser Video Studio:** Drag-and-drop local `.mp4`/`.webm` footage for instant private overlay verification, or scrub using the synthesized audio-cue timeline.
-- **✂️ Non-Destructive Cue Editor:** Split long lines into balanced halves, merge contiguous segments, shift global time offsets, and run bulk search & replace.
-- **🔤 Phonetic Transliteration:** Integrated native phonetic typing support for Indic languages (Malayalam, Hindi, Tamil, Telugu, and more).
-- **📦 Versatile Bilingual Exports:** Export localized SRT/WebVTT tracks as clean translations, dual stacked lines, or inline review formats.
-- **📚 Community Subtitle Hub:** Discover, publish, filter, and share community-translated subtitle tracks with cloud or local persistence.
+- **Zero-Drift Timestamp Isolation:** Decouples subtitle timecodes and WebVTT cue settings from translation payloads so cue boundaries never shift.
+- **Multi-Engine AI Translation:** Works out of the box with a free Google Translate endpoint, plus optional Google Gemini (`gemini-2.5-flash-lite` default), OpenAI (`gpt-4o-mini` / `gpt-4o`), and DeepL support.
+- **Reading Speed (CPS) Guard:** Computes Characters-Per-Second per cue (stripping HTML tags) and highlights moderate (`> 17 CPS`) and fast (`> 22 CPS`) captions.
+- **In-Browser Video Preview:** Drag and drop local `.mp4` or `.webm` files for private client-side playback, or scrub an automatically synthesized cue timeline.
+- **Non-Destructive Cue Editor:** Split cues at word midpoints, merge adjacent cues, shift global timing in milliseconds, and run bulk find-and-replace.
+- **Phonetic Transliteration:** Real-time Romanized phonetic typing for Indic and non-Latin scripts (Malayalam, Hindi, Tamil, Telugu, Bengali, Arabic, Persian, Russian, and more).
+- **Bilingual & Cross-Format Export:** Export `.srt` or `.vtt` in `translated`, `original`, `bilingual-stacked`, or `bilingual-inline` modes with optional millisecond offsets.
+- **Community Subtitle Hub:** Publish, browse, filter, and download subtitle tracks backed by MongoDB/Backblaze B2 or automatic local fallbacks.
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
-- **Core:** [Next.js 16](https://nextjs.org/) (App Router, Route Handlers), [React 19](https://react.dev/), [TypeScript 5](https://www.typescriptlang.org/)
-- **Styling & UI:** [Tailwind CSS 3.4](https://tailwindcss.com/), [Lucide React](https://lucide.dev/), `canvas-confetti`
-- **Validation:** [Zod 4](https://zod.dev/) for type-safe API boundaries
-- **Testing:** [Vitest 5](https://vitest.dev/)
-- **Persistence (Optional Cloud / Automatic Local Fallback):**
-  - **Database:** MongoDB Atlas or local JSON fallback (`.published_subtitles.json`)
-  - **Cloud Object Storage:** Backblaze B2 (S3 API) or browser/local fallback
-  - **Authentication & Email:** Resend passwordless OTP or terminal simulation fallback
+- **Framework & UI:** Next.js 16.4 (App Router), React 19.3, TypeScript 5 (strict), Tailwind CSS 3.4, Lucide React
+- **Validation & Testing:** Zod 4, Vitest 5, ESLint 9
+- **Optional Cloud Services (with automatic local fallbacks):**
+  - **Database:** MongoDB 7 (falls back to `.published_subtitles.json` and `.auth_store.json`)
+  - **Object Storage:** Backblaze B2 via AWS SDK S3 (falls back to local serialization)
+  - **Email / OTP Auth:** Resend (falls back to terminal `stdout` OTP simulation)
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) `18.18.0` or higher (`20+` LTS recommended)
+- [Node.js](https://nodejs.org/) `18.18.0+` (`20+` LTS recommended)
 - `npm` (or `pnpm`, `yarn`, `bun`)
 
-### 1. Clone & Install
+### 1. Clone and Install
 
 ```bash
 git clone https://github.com/Rahul0070050/SubLingo.git subtivio
@@ -57,37 +53,34 @@ npm install
 
 ### 2. Configure Environment (Optional)
 
-Subtivio functions out of the box with zero external configuration using its free translation engine and local storage fallbacks. To connect custom LLMs or cloud storage:
+Subtivio runs with zero configuration using the free translation engine and local fallbacks. To add LLM keys or cloud services:
 
 ```bash
 cp .env.example .env.local
 ```
 
-See [docs/configuration.md](./docs/configuration.md) for variable details.
+See [docs/configuration.md](./docs/configuration.md) for all environment variables.
 
-### 3. Run the Development Server
+### 3. Start the Development Server
 
 ```bash
 npm run dev
 ```
 
-Visit [http://localhost:3000](http://localhost:3000) in your browser.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ---
 
-## 📖 Basic Usage Example
+## Basic Usage
 
-### Ingest and Translate via Web Interface
+### Web Studio
 
-1. Open the **[Translate Workspace](http://localhost:3000/translate)**.
-2. Drag and drop any `.srt` or `.vtt` file, or click one of the interactive sample presets.
-3. Select your target language and preferred translation engine (e.g. Free Engine, Gemini, OpenAI, or DeepL).
-4. Review cue pacing with real-time **CPS indicators** and adjust text in the side-by-side view.
-5. Click **Export** to download your localized subtitle file in standard or bilingual stacked layout.
+1. Open `/translate` (`http://localhost:3000/translate`).
+2. Upload an `.srt` or `.vtt` file (up to 10 MB) or load a built-in sample track.
+3. Choose a target language, translation provider, optional glossary terms, and tone (`natural`, `formal`, `casual`, `literal`).
+4. Review CPS badges, refine text in `/translate` or adjust timings in `/editor`, and export as `.srt` or `.vtt`.
 
-### Programmatic API
-
-Dispatches subtitle cues to the translation engine:
+### API Example (`POST /api/translate`)
 
 ```bash
 curl -X POST http://localhost:3000/api/translate \
@@ -112,70 +105,59 @@ curl -X POST http://localhost:3000/api/translate \
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```text
 subtivio/
 ├── src/
-│   ├── app/                 # Next.js App Router (pages & API endpoints)
-│   │   ├── api/             # REST endpoints (auth, subtitles, translate)
-│   │   ├── editor/          # Timeline and cue editor workspace
-│   │   ├── subtitles/       # Community subtitle hub and catalog
-│   │   └── translate/       # Multi-engine translation workspace
-│   ├── components/          # React components (layout, modals, studio, ui)
-│   └── lib/                 # Core domain logic (subtitles, engines, auth, db)
-├── docs/                    # Architectural specs, installation & configuration
-├── public/                  # Static media, icons, and studio screenshots
-└── .github/                 # Issue templates and contribution workflows
+│   ├── app/             # Next.js App Router pages (/translate, /editor, /subtitles, /login) & /api/*
+│   ├── components/      # React UI primitives, modals, header, and studio workspaces
+│   └── lib/             # Parsers, serializers, translation engines, transliteration, auth, storage
+├── docs/                # Installation, architecture, and configuration references
+├── public/              # Static assets and studio screenshots
+└── .github/             # Issue and pull request templates
 ```
 
 ---
 
-## 📚 Documentation
+## Documentation
 
-For in-depth guides and technical details:
-
-- **[Installation & Troubleshooting Guide](./docs/installation.md)** — Detailed environment setup, Docker MongoDB tips, and common issues.
-- **[Architecture & Design Principles](./docs/architecture.md)** — Subtitle parsing pipeline, zero-drift timestamp isolation, and fallback design.
-- **[Configuration Reference](./docs/configuration.md)** — Full environment variable specs and provider setup guides.
-- **[UI Components Guide](./src/components/README.md)** — Frontend component hierarchy and workspace design.
-- **[Core Domain Libraries](./src/lib/README.md)** — Parser, translation pipeline, transliteration, and storage internals.
+- **[Agent Guide](./AGENTS.md)** — Verification gates, architectural invariants, and context pointers for AI coding agents.
+- **[Installation & Troubleshooting](./docs/installation.md)** — Local vs. cloud setup, Docker MongoDB, and common fixes.
+- **[Architecture & Design](./docs/architecture.md)** — Timestamp isolation, CPS math, translation pipeline, and persistence fallbacks.
+- **[Configuration Reference](./docs/configuration.md)** — Environment variables, model options, and client-side key privacy.
+- **[UI Components Guide](./src/components/README.md)** — Component layout, workspaces, and styling rules.
+- **[Core Domain Libraries](./src/lib/README.md)** — Subsystems, data contracts, and unit test entry points.
 
 ---
 
-## 🤝 Contributing
+## Contributing & Scripts
 
-We welcome contributions from the open-source community! Whether you want to fix a bug, improve translation prompt fidelity, add language support, or expand test coverage:
+Read [CONTRIBUTING.md](./CONTRIBUTING.md) and our [Code of Conduct](./CODE_OF_CONDUCT.md) before opening a pull request. Use the templates in [`.github/`](./.github/) for bug reports, feature requests, and PRs.
 
-1. Review our **[CONTRIBUTING.md](./CONTRIBUTING.md)** for development workflow and standards.
-2. Read our **[CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)** to keep our community inclusive.
-3. Check open issues on GitHub or submit a **[Bug Report](./.github/ISSUE_TEMPLATE/bug_report.md)** or **[Feature Request](./.github/ISSUE_TEMPLATE/feature_request.md)**.
-
-### Available Scripts
-
-| Command | Action |
+| Command | Purpose |
 | :--- | :--- |
-| `npm run dev` | Starts Next.js development server at `localhost:3000` |
-| `npm run build` | Compiles the production build with type checking |
-| `npm run start` | Boots the compiled production server |
-| `npm run lint` | Runs ESLint 9 checks across the codebase |
-| `npm test` | Runs Vitest unit and integration test suite |
+| `npm run dev` | Start Next.js dev server at `localhost:3000` |
+| `npm run build` | Build production bundle (`next build --webpack`) |
+| `npm run start` | Serve production build |
+| `npm run lint` | Run ESLint 9 across the workspace |
+| `npm test` | Run Vitest unit test suite |
 
 ---
 
-## 🔒 Security
+## Security
 
-For responsible vulnerability reporting, please refer to our **[SECURITY.md](./SECURITY.md)**.
-
----
-
-## 📄 License
-
-Subtivio's open-source license is currently being finalized (suggested: [MIT License](https://opensource.org/licenses/MIT)). See [LICENSE](./LICENSE) once published.
+Report security issues privately by following [SECURITY.md](./SECURITY.md).
 
 ---
 
-## 💬 Contact & Support
+## License
 
-- **Repository Issues:** [GitHub Issues](https://github.com/Rahul0070050/SubLingo/issues)
+No `LICENSE` file has been added to this repository yet (MIT is suggested in project history). Add a `LICENSE` file before public distribution.
+
+---
+
+## Contact
+
+- **Issues & Questions:** [GitHub Issues](https://github.com/Rahul0070050/SubLingo/issues)
 - **Maintainer:** [@Rahul0070050](https://github.com/Rahul0070050)

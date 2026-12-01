@@ -1,111 +1,75 @@
 # Configuration Reference
 
-This document provides a comprehensive reference for all configuration options and environment variables supported by Subtivio.
+Subtivio reads server configuration from environment variables in `.env.local` (development) or hosting environment variables (production). Every variable is optional in local development because each subsystem includes a local fallback.
 
----
+Create a local environment file from the template:
 
-## Overview
-
-Subtivio reads configuration from environment variables defined in `.env.local` (local development) or set by your hosting environment (production).
-
-> [!NOTE]
-> **All environment variables are optional for local development.** If variables are omitted, Subtivio automatically switches to its local fallback implementations (e.g. built-in free translation engine, local file storage, and terminal OTP simulation).
-
-To get started, create a copy of the template:
 ```bash
 cp .env.example .env.local
 ```
 
 ---
 
-## Environment Variables Summary
+## Environment Variables
 
-| Variable | Type | Required | Default | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `RESEND_API_KEY` | `string` | Optional | _None_ | Resend API key for sending live email OTPs. |
-| `RESEND_FROM_EMAIL` | `string` | Optional | `Subtivio <onboarding@resend.dev>` | Verified sender address or test domain for outgoing emails. |
-| `MONGODB_URI` | `string` | Optional | _None_ | MongoDB connection string (Atlas or local). Falls back to `.published_subtitles.json`. |
-| `MONGODB_DB_NAME` | `string` | Optional | `subtivio` | MongoDB database name. |
-| `GEMINI_API_KEY` | `string` | Optional | _None_ | Google Gemini API key for Gemini 1.5/2.0 Flash models. |
-| `OPENAI_API_KEY` | `string` | Optional | _None_ | OpenAI API key for GPT-4o / GPT-4o-mini translation. |
-| `DEEPL_API_KEY` | `string` | Optional | _None_ | DeepL Free (`:fx`) or DeepL Pro API key. |
-| `B2_ENDPOINT` | `string` | Optional | `https://s3.us-east-005.backblazeb2.com` | Backblaze B2 S3-compatible API endpoint. |
-| `B2_REGION` | `string` | Optional | `us-east-005` | Backblaze B2 bucket region. |
-| `B2_KEY_ID` | `string` | Optional | _None_ | Backblaze B2 Application Key ID. |
-| `B2_APPLICATION_KEY` | `string` | Optional | _None_ | Backblaze B2 Application Key (Secret). |
-| `B2_BUCKET_NAME` | `string` | Optional | _None_ | Backblaze B2 bucket for subtitle storage. |
-| `NEXT_PUBLIC_APP_URL` | `string` | Optional | `http://localhost:3000` | Base public URL used for absolute metadata and callbacks. |
+| Variable | Default | Fallback When Unset | Purpose |
+| :--- | :--- | :--- | :--- |
+| `RESEND_API_KEY` | _None_ | Logs OTP to `stdout` (`[RESEND SIMULATION]`) | Resend API key for live OTP emails |
+| `RESEND_FROM_EMAIL` | `Subtivio <onboarding@resend.dev>` | Uses default onboarding sender | `From` address for outgoing OTP emails |
+| `MONGODB_URI` | _None_ | `.auth_store.json` & `.published_subtitles.json` | MongoDB connection URI (Atlas or local) |
+| `MONGODB_DB_NAME` | `subtivio` | `"subtivio"` | Target MongoDB database name |
+| `GEMINI_API_KEY` | _None_ | Uses per-request UI key if provided | Server-side Google Gemini API key |
+| `OPENAI_API_KEY` | _None_ | Uses per-request UI key if provided | Server-side OpenAI API key |
+| `DEEPL_API_KEY` | _None_ | Uses per-request API key if provided | Server-side DeepL Free (`:fx`) or Pro key |
+| `B2_ENDPOINT` | `https://s3.us-east-005.backblazeb2.com` | Derived from `B2_REGION` or default US-East | Backblaze B2 S3-compatible endpoint |
+| `B2_REGION` | `us-east-005` | Parsed from `B2_ENDPOINT` or `"us-east-005"` | Backblaze B2 bucket region |
+| `B2_KEY_ID` | _None_ | Local serialization download | Backblaze B2 Application Key ID |
+| `B2_APPLICATION_KEY` | _None_ | Local serialization download | Backblaze B2 Application Secret Key |
+| `B2_BUCKET_NAME` | _None_ | Local serialization download | Backblaze B2 target bucket name |
+| `NEXT_PUBLIC_APP_URL` | _None_ | Relative URLs | Public base URL for metadata and links |
 
 ---
 
-## Detailed Variable Specifications
+## Subsystem Details
 
 ### 1. Authentication & Email (Resend)
 
-Subtivio supports passwordless magic OTP authentication and master passkeys.
+Implemented in `src/lib/email/resend.ts` and `src/lib/auth/store.ts`:
 
-- **`RESEND_API_KEY`**
-  - **Purpose:** Connects to [Resend](https://resend.com) to deliver one-time passcodes (OTPs) to users during login.
-  - **Default / Fallback:** If left empty, Subtivio runs in **simulation mode**. The 6-digit OTP is output directly to the terminal stdout for easy local testing.
-  - **Where to obtain:** [resend.com/api-keys](https://resend.com/api-keys)
-
-- **`RESEND_FROM_EMAIL`**
-  - **Purpose:** Specifies the `From` header on authentication emails.
-  - **Development:** Use `"Subtivio <onboarding@resend.dev>"` (delivers only to the email registered with your Resend account).
-  - **Production:** Requires DNS domain verification in Resend (e.g. `"Subtivio <auth@yourdomain.com>"`).
-
----
+- **`RESEND_API_KEY`:** Enables live OTP delivery via Resend. When omitted, `sendOtpEmail` simulates success and logs the 6-digit code to server `stdout`.
+- **`RESEND_FROM_EMAIL`:** Defaults to `Subtivio <onboarding@resend.dev>`. Production custom domains require DNS verification in Resend.
+- **Auth Rules:** OTPs expire after **10 minutes**, issuing a new OTP has a **20-second cooldown**, and verified sessions generate a **24-hour** master passkey. Email addresses must belong to `COMMON_TRUSTED_EMAIL_DOMAINS` (`gmail.com`, `outlook.com`, `yahoo.com`, `icloud.com`, `proton.me`, `zoho.com`, `aol.com`, etc.).
 
 ### 2. Database Persistence (MongoDB)
 
-- **`MONGODB_URI`**
-  - **Purpose:** Connection string for persistent subtitle catalogs, user sessions, and passkeys.
-  - **Atlas format:** `mongodb+srv://<user>:<password>@cluster0.xxxxx.mongodb.net/subtivio?retryWrites=true&w=majority`
-  - **Local Docker format:** `mongodb://localhost:27017/subtivio`
-  - **Fallback:** If omitted, Subtivio automatically persists data to local files (`.published_subtitles.json` and `.auth_store.json`), which are ignored by Git.
+Implemented in `src/lib/db/mongodb.ts`:
 
-- **`MONGODB_DB_NAME`**
-  - **Purpose:** Name of the target MongoDB database. Defaults to `subtivio`.
+- **`MONGODB_URI` & `MONGODB_DB_NAME`:** Connects with HMR-safe connection caching in development. On first `getDb()` call, `initIndexes()` creates TTL (`expireAfterSeconds: 0`) and lookup indexes on `otps` and `passkeys`.
+- **Fallback:** When `MONGODB_URI` is unset or unreachable, auth passkeys persist to `.auth_store.json` and published subtitles persist to `.published_subtitles.json` (pre-seeded with sample catalog entries).
 
----
+### 3. Translation Providers & Models
 
-### 3. AI Translation Providers
+Implemented in `src/lib/translation/engine.ts` and configured in `src/components/modals/SettingsModal.tsx`:
 
-Subtivio includes a multi-engine translation layer. Server-side keys can be provided here, or users can bring their own keys via the UI **Settings Modal**.
+| Provider ID | Default Model | UI-Selectable Models | API Endpoint / Notes |
+| :--- | :--- | :--- | :--- |
+| `free-engine` | Google Translate (`gtx`) | _N/A_ | Zero config; chunks cues up to 10 cues / 1200 chars |
+| `gemini` | `gemini-2.5-flash-lite` | `gemini-2.5-flash-lite`, `gemini-flash-lite-latest`, `gemini-3.1-pro-preview` | Uses `GEMINI_API_KEY` or request `settings.apiKey` |
+| `openai` | `gpt-4o-mini` | `gpt-4o-mini`, `gpt-4o` | Uses `OPENAI_API_KEY` or request `settings.apiKey` |
+| `deepl` | DeepL REST v2 | _API-only (`POST /api/translate`)_ | Routes `:fx` keys to `api-free.deepl.com`, others to `api.deepl.com` |
 
-- **`GEMINI_API_KEY`**
-  - **Purpose:** Enables Google Gemini 1.5 Flash and Gemini 2.0 Flash models for context-aware dialogue translation.
-  - **Where to obtain:** [aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey)
+> [!NOTE]
+> `deepl` is implemented in `engine.ts`, `/api/translate`, and `DEEPL_API_KEY`, while `SettingsModal.tsx` currently renders selector cards for `free-engine`, `gemini`, and `openai`.
 
-- **`OPENAI_API_KEY`**
-  - **Purpose:** Enables OpenAI GPT-4o and GPT-4o-mini translation models.
-  - **Where to obtain:** [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
+#### Client-Side Key & Preferences Storage
 
-- **`DEEPL_API_KEY`**
-  - **Purpose:** Enables DeepL translation. Supports both free keys (ending in `:fx`) and commercial DeepL Pro keys.
-  - **Where to obtain:** [deepl.com/pro-api](https://www.deepl.com/pro-api)
+- API keys entered in **Translation Studio Preferences** (`SettingsModal.tsx`) are held in browser `localStorage` and sent per request to `POST /api/translate`. They are never written to server storage or logs.
+- Active workspace subtitle state transfers between `/translate`, `/editor`, and `/subtitles` via browser `localStorage` under key `subtivio_current_subtitles` (`src/lib/subtitles/storage.ts`).
 
-> [!TIP]
-> **Client-Side Key Privacy:** Keys entered by users in the Studio Settings modal are saved exclusively in the user's browser `localStorage` and sent per-request to the server translation route. They are never saved into databases or log files.
+### 4. Object Storage (Backblaze B2)
 
----
+Implemented in `src/lib/storage/b2.ts` using `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner`:
 
-### 4. Cloud Object Storage (Backblaze B2)
-
-Used for uploading published subtitle files to scalable cloud storage via the S3-compatible API.
-
-- **`B2_ENDPOINT`**: S3-compatible endpoint (e.g. `https://s3.us-east-005.backblazeb2.com`).
-- **`B2_REGION`**: Region code matching your bucket location (e.g. `us-east-005`).
-- **`B2_KEY_ID`**: Backblaze Application Key ID.
-- **`B2_APPLICATION_KEY`**: Backblaze Application Secret Key.
-- **`B2_BUCKET_NAME`**: Name of the target storage bucket.
-
-**Fallback:** If B2 credentials are not set, Subtivio generates subtitle files directly from memory and serves them as download attachments without requiring cloud object storage.
-
----
-
-### 5. Application Configuration
-
-- **`NEXT_PUBLIC_APP_URL`**
-  - **Purpose:** Canonical URL used for OpenGraph cards, schema metadata, and absolute API callbacks.
-  - **Default:** `http://localhost:3000` (development) or your deployed production domain (e.g. `https://subtivio.com`).
+- Requires `B2_KEY_ID`, `B2_APPLICATION_KEY`, and `B2_BUCKET_NAME`.
+- If `B2_REGION` is omitted, `getB2Config()` extracts it from `B2_ENDPOINT` (matching `s3.<region>.backblazeb2.com`) or defaults to `us-east-005`.
+- When B2 is unconfigured or unreachable during download, `/api/subtitles/published/[id]` falls back to local serialization via `serializeSubtitles()`.
