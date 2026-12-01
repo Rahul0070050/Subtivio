@@ -334,9 +334,11 @@ export async function translateWithGemini(
     );
   }
 
-  const model = settings.model || "gemini-2.0-flash";
+  const model = settings.model || "gemini-2.5-flash-lite";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
+  console.log(cues);
+  // return
   const simplifiedCues = cues.map((c) => ({
     id: c.id,
     text: c.originalText,

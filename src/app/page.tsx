@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import {
   Subtitles,
-  Sparkles,
   Clock,
   Globe,
   Film,
@@ -17,7 +16,6 @@ import {
   Layers,
   Sliders,
   Check,
-  ChevronRight,
   FileCode,
   Gauge,
   CheckCircle2,
